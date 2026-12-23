@@ -1,0 +1,14 @@
+{
+  "name": "cli-master-desktop",
+  "version": "1.0.0",
+  "description": "CLI Мастер — офлайн-справочник и конструктор консольных команд",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-packager . \"CLI Мастер\" --platform=win32 --arch=x64 --icon=icon.ico --out=dist --overwrite"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-packager": "^17.1.2"
+  }
+}

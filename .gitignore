@@ -1,0 +1,16 @@
+# Зависимости Node.js (восстанавливаются через npm install)
+node_modules/
+
+# Готовые сборки и кэш Electron / Android
+Desktop/dist/
+Android/android/app/build/
+Android/android/.gradle/
+Android/android/local.properties
+
+# Ключи подписи (на всякий случай, чтобы никогда не утекли)
+*.jks
+*.keystore
+
+# Системные файлы
+.DS_Store
+Thumbs.db
