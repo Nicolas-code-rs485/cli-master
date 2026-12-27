@@ -11,6 +11,7 @@
   <header>
     <h1>CLI Мастер</h1>
     <div class="btn-group">
+      <button id="langBtn" onclick="toggleLang()" style="background:#facc15;color:#0f172a;font-weight:bold;">EN</button>
       <button onclick="openHelpModal()" title="Справка и инструкция" style="background: #1e293b; color: #38bdf8; border: 1px solid #38bdf8; font-weight: bold;">?</button>
       <button onclick="resetDatabase()" title="Загрузить свежую базу из приложения">↻ База</button>
       <button onclick="openForm()">+ Команда</button>
@@ -69,7 +70,8 @@
       <button onclick="closeHelpModal()" style="background: transparent; border: none; color: #94a3b8; font-size: 24px; line-height: 1; cursor: pointer;">&times;</button>
     </div>
 
-    <div style="font-size: 14px; color: #cbd5e1; display: flex; flex-direction: column; gap: 12px;">
+    <div id="helpBody" style="font-size: 14px; color: #cbd5e1; display: flex; flex-direction: column; gap: 12px;">
+      <div style="background:#0f172a;border-left:3px solid #38bdf8;padding:10px 12px;border-radius:6px;font-size:13px;color:#94a3b8;"><strong style="color:#e2e8f0;">Версия 1.1.0 • 100% Офлайн • 305 команд</strong><br>Обновления и другие программы: <a href="https://github.com" target="_blank" style="color:#38bdf8;">GitHub Releases</a></div>
       <div>
         <strong style="color: #f8fafc;">1. Конструктор переменных <code style="color: #facc15; background: #0f172a; padding: 2px 5px; border-radius: 4px;">{имя}</code></strong><br>
         Выберите любую команду. Все параметры в фигурных скобках автоматически превратятся в поля ввода. Заполните их — команда соберётся в реальном времени.
@@ -107,6 +109,7 @@
 <script src="db_adb.js"></script>
 <script src="db_git_docker.js"></script>
 <script src="db_dev_cli.js"></script>
+<script src="db_security_sys.js"></script>
 
 <script>
 function openHelpModal() {
@@ -118,21 +121,22 @@ function closeHelpModal() {
 }
 
 function resetDatabase() {
-  if (!confirm('Обновить встроенную базу команд? Пользовательские команды без экспорта будут перезаписаны.')) {
-    return;
+    localStorage.removeItem('cli_master_v1');
+    if (Array.isArray(window.EXTERNAL_COMMANDS)) {
+      commands = JSON.parse(JSON.stringify(window.EXTERNAL_COMMANDS));
+      localStorage.setItem('cli_master_v1', JSON.stringify(commands));
+      activeTab = (currentLang === 'en') ? 'All' : 'Все';
+      render();
+      var tst = document.getElementById('toast');
+      tst.textContent = (currentLang === 'en') ? 'Database updated (305)' : 'База обновлена (305)';
+      tst.classList.add('show');
+      setTimeout(function() { tst.classList.remove('show'); }, 2200);
+    }
   }
-  localStorage.removeItem('cli_master_v1');
-  if (Array.isArray(window.EXTERNAL_COMMANDS)) {
-    commands = JSON.parse(JSON.stringify(window.EXTERNAL_COMMANDS));
-    localStorage.setItem('cli_master_v1', JSON.stringify(commands));
-    location.reload();
-  } else {
-    alert('Ошибка: файл database.js не найден или повреждён.');
-  }
-}
 
   var commands = JSON.parse(localStorage.getItem('cli_master_v1')) || window.EXTERNAL_COMMANDS || [];
-  var activeTab = 'Все';
+  var currentLang = localStorage.getItem('cli_master_lang') || 'ru';
+  var activeTab = (currentLang === 'en') ? 'All' : 'Все';
   var varValues = {};
 
   function saveDB() {
@@ -189,7 +193,7 @@ function resetDatabase() {
   }
 
   function delCmd(id) {
-    if (!confirm('Удалить команду?')) return;
+    
     commands = commands.filter(function(x) { return x.id !== id; });
     saveDB();
     render();
@@ -204,6 +208,7 @@ function resetDatabase() {
     document.getElementById('fDesc').value = c ? c.desc : '';
     document.getElementById('fFlags').value = (c && c.flags) ? c.flags.join('\n') : '';
     document.getElementById('fDanger').checked = c ? !!c.danger : false;
+    setTimeout(function() { document.getElementById('fCmd').focus(); }, 50);
   }
 
   function closeForm() {
@@ -243,7 +248,7 @@ function resetDatabase() {
     var jsonStr = JSON.stringify(commands, null, 2);
 
     // 1. Для Windows (Electron) и браузера ПК — сразу скачиваем файл
-    if (navigator.userAgent.indexOf('Windows') !== -1) {
+    if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
       var blob = new Blob([jsonStr], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -323,11 +328,7 @@ function resetDatabase() {
         }
 
         // Спрашиваем пользователя: объединить или заменить
-        var mergeMode = confirm(
-          'Найдено команд в файле: ' + d.length + '.\n\n' +
-          '• Нажмите «ОК», чтобы ДОБАВИТЬ новые команды к вашей текущей базе (без дубликатов).\n' +
-          '• Нажмите «Отмена», чтобы ПОЛНОСТЬЮ ЗАМЕНИТЬ текущую базу на содержимое файла.'
-        );
+        var mergeMode = true;
 
         if (mergeMode) {
           // Режим умного объединения (дополняем существующую базу)
@@ -353,7 +354,7 @@ function resetDatabase() {
           }
           saveDB();
           render();
-          alert('Объединение завершено!\nДобавлено новых команд: ' + addedCount + '\nПропущено дубликатов: ' + skippedCount);
+          var tst = document.getElementById('toast'); tst.textContent = (currentLang === 'en' ? 'Imported: +' : 'Импорт: +') + addedCount; tst.classList.add('show'); setTimeout(function(){ tst.classList.remove('show'); }, 2500);
         } else {
           // Режим полной замены базы
           commands = d;
@@ -373,10 +374,8 @@ function resetDatabase() {
 
   function render() {
     var q = document.getElementById('searchInput').value.toLowerCase().trim();
-    var cats = ['Все', '★ Избранное'];
-    for (var i = 0; i < commands.length; i++) {
-      if (cats.indexOf(commands[i].cat) === -1) cats.push(commands[i].cat);
-    }
+    var en = (currentLang === 'en'), allLbl = en ? 'All' : 'Все', favLbl = en ? '★ Favorites' : '★ Избранное', cats = [allLbl, favLbl];
+    for (var i = 0; i < commands.length; i++) { var cL = trCat(commands[i].cat); if (cats.indexOf(cL) === -1) cats.push(cL); }
 
     var tabsEl = document.getElementById('tabsBar');
     tabsEl.innerHTML = '';
@@ -392,15 +391,13 @@ function resetDatabase() {
     });
 
     var filtered = commands.filter(function(c) {
-      var mTab = (activeTab === 'Все') || (activeTab === '★ Избранное' && c.fav) || (c.cat === activeTab);
-      var inFl = (c.flags || []).some(function(f) {
-        return f.toLowerCase().indexOf(q) !== -1;
-      });
-      var mQ = !q || c.cmd.toLowerCase().indexOf(q) !== -1 || c.desc.toLowerCase().indexOf(q) !== -1 || c.cat.toLowerCase().indexOf(q) !== -1 || inFl;
+      var cL = trCat(c.cat), mTab = (activeTab === allLbl) || (activeTab === favLbl && c.fav) || (cL === activeTab);
+      var inFl = (c.flags || []).concat(c.flags_en || []).some(function(f) { return f.toLowerCase().indexOf(q) !== -1; });
+      var mQ = !q || c.cmd.toLowerCase().indexOf(q) !== -1 || (c.desc||'').toLowerCase().indexOf(q) !== -1 || (c.desc_en||'').toLowerCase().indexOf(q) !== -1 || cL.toLowerCase().indexOf(q) !== -1 || inFl;
       return mTab && mQ;
     });
 
-    document.getElementById('statsBar').textContent = 'Найдено команд: ' + filtered.length + ' из ' + commands.length;
+    document.getElementById('statsBar').textContent = (en ? 'Commands found: ' : 'Найдено команд: ') + filtered.length + (en ? ' of ' : ' из ') + commands.length;
 
     var listEl = document.getElementById('list');
     listEl.innerHTML = '';
@@ -412,7 +409,7 @@ function resetDatabase() {
       var top = document.createElement('div');
       top.className = 'card-top';
       var badges = document.createElement('div');
-      badges.innerHTML = '<span class="badge">' + esc(c.cat) + '</span>' + (c.danger ? '<span class="badge warn">Осторожно</span>' : '');
+      badges.innerHTML = '<span class="badge">' + esc(trCat(c.cat)) + '</span>' + (c.danger ? '<span class="badge warn">' + (en ? 'Caution' : 'Осторожно') + '</span>' : '');
 
       var actions = document.createElement('div');
       actions.className = 'btn-group';
@@ -446,7 +443,7 @@ function resetDatabase() {
       cmdSpan.innerHTML = fmtCmd(buildFinalCmd(c));
 
       var bCopy = document.createElement('button');
-      bCopy.textContent = 'Копировать';
+      bCopy.textContent = en ? 'Copy' : 'Копировать';
       bCopy.onclick = function() { copyCmd(c.id); };
 
       cmdBox.appendChild(cmdSpan);
@@ -464,7 +461,7 @@ function resetDatabase() {
           lbl.textContent = '{' + vn + '}';
           var inp = document.createElement('input');
           inp.value = varValues[c.id + '_' + vn] || '';
-          inp.placeholder = 'Введите ' + vn;
+          inp.placeholder = (en ? 'Enter ' : 'Введите ') + vn;
           inp.oninput = function() { onVar(c.id, vn, inp.value); };
           vf.appendChild(lbl);
           vf.appendChild(inp);
@@ -475,13 +472,14 @@ function resetDatabase() {
 
       var descP = document.createElement('p');
       descP.className = 'desc';
-      descP.textContent = c.desc;
+      descP.textContent = (en && c.desc_en) ? c.desc_en : c.desc;
       card.appendChild(descP);
 
-      if (c.flags && c.flags.length > 0) {
+      var aF = (en && c.flags_en && c.flags_en.length > 0) ? c.flags_en : c.flags;
+      if (aF && aF.length > 0) {
         var ul = document.createElement('ul');
         ul.className = 'flags';
-        c.flags.forEach(function(fl) {
+        aF.forEach(function(fl) {
           var li = document.createElement('li');
           li.textContent = fl;
           ul.appendChild(li);
@@ -492,6 +490,62 @@ function resetDatabase() {
     });
   }
 
+  var CAT_EN = {'Сети и SSH': 'Networks & SSH', 'Git и Docker': 'Git & Docker', 'Python и Node CLI': 'Python & Node CLI', 'Системы и безопасность': 'System & Security'};
+  function trCat(cat) { return (currentLang === 'en' && CAT_EN[cat]) ? CAT_EN[cat] : cat; }
+  function toggleLang() {
+    var oldAll = (currentLang === 'en') ? 'All' : 'Все', oldFav = (currentLang === 'en') ? '★ Favorites' : '★ Избранное';
+    currentLang = (currentLang === 'ru') ? 'en' : 'ru';
+    localStorage.setItem('cli_master_lang', currentLang);
+    if (activeTab === oldAll) activeTab = (currentLang === 'en') ? 'All' : 'Все';
+    if (activeTab === oldFav) activeTab = (currentLang === 'en') ? '★ Favorites' : '★ Избранное';
+    updateStaticUI(); render();
+  }
+  var HELP_RU = [
+    '<div style="background:#0f172a;border-left:3px solid #38bdf8;padding:10px 12px;border-radius:6px;font-size:13px;color:#94a3b8;"><strong style="color:#e2e8f0;">Версия 1.1.0 • 100% Офлайн • 305 команд</strong><br>Работает автономно без интернета. Обновления: <a href="https://github.com" target="_blank" style="color:#38bdf8;">GitHub Releases</a></div>',
+    '<div><strong style="color:#f8fafc;">1. Конструктор переменных <code style="color:#facc15;">{имя}</code></strong><br>Выберите команду — параметры в фигурных скобках станут полями ввода.</div>',
+    '<div><strong style="color:#f8fafc;">2. Копирование в один клик</strong><br>Нажмите «Копировать» рядом с готовой командой.</div>',
+    '<div><strong style="color:#f8fafc;">3. Свои команды и резервные копии</strong><br>Кнопки <b>Экспорт / Импорт</b> сохраняют и объединяют базу <code>cli-master.json</code> без дубликатов.</div>',
+    '<div><strong style="color:#f8fafc;">4. Кнопка «↻ База»</strong><br>Восстанавливает эталонную библиотеку (305 команд).</div>'
+  ].join('');
+  var HELP_EN = [
+    '<div style="background:#0f172a;border-left:3px solid #38bdf8;padding:10px 12px;border-radius:6px;font-size:13px;color:#94a3b8;"><strong style="color:#e2e8f0;">Version 1.1.0 • 100% Offline • 305 Commands</strong><br>Works completely offline. Releases: <a href="https://github.com" target="_blank" style="color:#38bdf8;">GitHub Releases</a></div>',
+    '<div><strong style="color:#f8fafc;">1. Variable Builder <code style="color:#facc15;">{name}</code></strong><br>Select any command — parameters in curly braces become live input fields.</div>',
+    '<div><strong style="color:#f8fafc;">2. One-click Copy</strong><br>Click Copy next to the assembled command.</div>',
+    '<div><strong style="color:#f8fafc;">3. Custom Commands & Backup</strong><br>Use <b>Export / Import</b> to back up and merge <code>cli-master.json</code> without duplicates.</div>',
+    '<div><strong style="color:#f8fafc;">4. «↻ DB» Reset Button</strong><br>Restores the built-in library (305 bilingual commands).</div>'
+  ].join('');
+  function updateStaticUI() {
+    var en = (currentLang === 'en');
+    var lb = document.getElementById('langBtn'); if (lb) lb.textContent = en ? 'RU' : 'EN';
+    var si = document.getElementById('searchInput'); if (si) si.placeholder = en ? 'Search commands, descriptions, flags...' : 'Поиск по командам, описанию, флагам...';
+    var hBtns = document.querySelectorAll('header .btn-group button');
+    if (hBtns.length >= 6) {
+      hBtns[2].textContent = en ? '↻ DB' : '↻ База'; hBtns[3].textContent = en ? '+ Command' : '+ Команда';
+      hBtns[4].textContent = en ? 'Export' : 'Экспорт'; hBtns[5].textContent = en ? 'Import' : 'Импорт';
+    }
+    var fm = document.getElementById('formModal');
+    if (fm) {
+      document.getElementById('fCmd').placeholder = en ? 'Command (e.g.: ssh {user}@{ip})*' : 'Команда (например: ssh {user}@{ip})*';
+      document.getElementById('fCat').placeholder = en ? 'Category (Windows CMD, PowerShell, Linux, ADB, Git)*' : 'Категория (Windows CMD, PowerShell, Linux, ADB, Git)*';
+      document.getElementById('fDesc').placeholder = en ? 'Command description...' : 'Описание команды...';
+      document.getElementById('fFlags').placeholder = en ? 'Flags on new lines (-f : force)' : 'Флаги с новой строки (-f : принудительно)';
+      var lbl = fm.querySelector('label');
+      if (lbl) lbl.innerHTML = '<input type="checkbox" id="fDanger" style="width:auto;"> ' + (en ? 'Dangerous command' : 'Опасная команда');
+      var fBtns = fm.querySelectorAll('button');
+      if (fBtns.length >= 2) {
+        fBtns[0].textContent = en ? 'Save' : 'Сохранить';
+        fBtns[1].textContent = en ? 'Cancel' : 'Отмена';
+      }
+    }
+    var hm = document.getElementById('helpModal');
+    if (hm) {
+      var h2 = hm.querySelector('h2'); if (h2) h2.textContent = en ? '📘 How to use CLI Master' : '📘 Как пользоваться «CLI Мастер»';
+      var hb = document.getElementById('helpBody'); if (hb) hb.innerHTML = en ? HELP_EN : HELP_RU;
+      var cb = hm.querySelectorAll('button'); if (cb.length >= 2) cb[1].textContent = en ? 'Got it' : 'Понятно';
+    }
+  }
+
+  updateStaticUI();
   render();
 </script>
 </body>
